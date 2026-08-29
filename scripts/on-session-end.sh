@@ -21,6 +21,8 @@
 # observer hooks, but a malformed/empty stdout can log a warning).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/cli-agent-common.sh"
+
 emit_noop() { printf '{}\n'; }
 
 INPUT=$(cat)
@@ -54,6 +56,25 @@ if [ -n "$MODEL" ]; then
 fi
 if [ -n "$CWD" ]; then
     MSG="$MSG — ${CWD##*/}"
+fi
+
+# Structured warp://cli-agent events drive Warp's notification mailbox and
+# tab status badges. Only completed turns produce them: there is no
+# "cancelled" event in the protocol (Ctrl-C cancellation is derived
+# client-side by Warp), and mapping interrupts to stop_failure would spam
+# the mailbox with bogus errors.
+#
+# The query saved by on-turn-start.sh (pre_api_request) is re-attached to
+# both events: Warp's PromptSubmit/Stop handlers overwrite the stored query
+# with the event's own field, so omitting it would wipe the mailbox title.
+# The trailing prompt_submit also keeps entries replace-instead-of-accumulate
+# for installs where only this hook is registered.
+if [ "$COMPLETED" = "true" ] && [ "$INTERRUPTED" != "true" ]; then
+    QUERY=$(read_state_query "$(state_file_for "$SESSION_ID")")
+    "$SCRIPT_DIR/warp-cli-agent-event.sh" \
+        "$(build_cli_agent_event prompt_submit "$SESSION_ID" "$CWD" "$QUERY")"
+    "$SCRIPT_DIR/warp-cli-agent-event.sh" \
+        "$(build_cli_agent_event stop "$SESSION_ID" "$CWD" "$QUERY")"
 fi
 
 "$SCRIPT_DIR/warp-notify.sh" "Hermes" "$MSG"
