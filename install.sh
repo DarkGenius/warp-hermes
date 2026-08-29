@@ -35,9 +35,23 @@ fi
 # 2. Copy scripts into ~/.hermes/warp-notify/scripts/
 # ---------------------------------------------------------------------------
 mkdir -p "$TARGET_DIR/scripts"
-cp "$REPO_DIR/scripts/resolve-tty.sh" "$TARGET_DIR/scripts/resolve-tty.sh"
-cp "$REPO_DIR/scripts/warp-notify.sh" "$TARGET_DIR/scripts/warp-notify.sh"
-cp "$REPO_DIR/scripts/on-session-end.sh" "$TARGET_DIR/scripts/on-session-end.sh"
+
+# Only overwrite a script if its content actually changed — a plain `cp`
+# always bumps mtime, and `hermes hooks doctor` treats mtime drift since
+# approval as a signal to re-review/re-approve the hook. Skipping no-op
+# copies keeps re-running this installer from invalidating an existing
+# approval for no reason.
+install_if_changed() {
+    local src="$1" dst="$2"
+    if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
+        return 0
+    fi
+    cp "$src" "$dst"
+}
+
+install_if_changed "$REPO_DIR/scripts/resolve-tty.sh" "$TARGET_DIR/scripts/resolve-tty.sh"
+install_if_changed "$REPO_DIR/scripts/warp-notify.sh" "$TARGET_DIR/scripts/warp-notify.sh"
+install_if_changed "$REPO_DIR/scripts/on-session-end.sh" "$TARGET_DIR/scripts/on-session-end.sh"
 chmod +x "$TARGET_DIR"/scripts/*.sh
 echo "==> Installed scripts to $TARGET_DIR/scripts/"
 

@@ -154,6 +154,18 @@ rm -rf ~/.hermes/warp-notify
   bundled venv nor a bare `python3` on `PATH` has PyYAML. Follow the
   printed manual YAML snippet, or point `install.sh` at a working
   interpreter by editing the `PYTHON_BIN` candidate list.
+- **`hermes hooks doctor` shows "⚠ script modified since approval"** — this
+  only tracks the mtime recorded at approval time, and `--accept-hooks` is
+  a no-op for a command that's already allowlisted (it only skips the
+  prompt on *first* approval), so it won't refresh a stale timestamp. Fix
+  with an explicit revoke + re-approve:
+  ```bash
+  hermes hooks revoke "bash $HOME/.hermes/warp-notify/scripts/on-session-end.sh"
+  hermes --accept-hooks chat -q "hi" -Q
+  ```
+  `install.sh` itself avoids triggering this by only overwriting a script
+  when its content actually changed, so plain re-runs of the installer are
+  safe.
 - **No JSON / hook errors** — confirm `jq` is installed (`brew install
   jq`) and the scripts under `~/.hermes/warp-notify/scripts/` are
   executable.
